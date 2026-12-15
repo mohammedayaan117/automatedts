@@ -1,0 +1,1317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ICU Ward | Live Telemetry</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #edf7ef;
+      --panel: #ffffff;
+      --panel-soft: #f3faf4;
+      --line: #cfe0d3;
+      --text: #183b29;
+      --muted: #557061;
+      --green: #28794a;
+      --red: #b4233b;
+      --amber: #855900;
+      --cyan: #087785;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 12% 0%, #d9efdf 0, transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font: 14px/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    button { font: inherit; }
+
+    .shell { max-width: 1440px; margin: 0 auto; padding: 26px; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 22px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+
+    .brand-mark {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      border: 1px solid #8db99a;
+      border-radius: 14px;
+      background: #e6f4e9;
+      color: var(--green);
+      font-size: 25px;
+      font-weight: 700;
+    }
+
+    h1 { margin: 0; font-size: 21px; letter-spacing: .02em; }
+    .subtitle { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 12px; }
+
+    .live-pill, .connection-pill, .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 10px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px #28794a40;
+    }
+
+    .sound-button {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 12px;
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .sound-button:hover { border-color: var(--cyan); }
+    .sound-button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+    .christmas-button {
+      border-color: #8b6a14;
+      background: linear-gradient(135deg, #2c8a4f, #1d6b3b);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .045em;
+    }
+    .christmas-button:hover { border-color: #b48b23; background: #246f42; }
+    .christmas-button[aria-pressed="true"] { border-color: #b48b23; color: #ffffff; }
+    .christmas-button:disabled { cursor: default; opacity: .8; }
+
+    .role-nav {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      margin: 0 0 18px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 6px;
+      background: #e4f1e7;
+    }
+
+    .role-tabs { display: flex; flex: 1; min-width: 0; gap: 8px; }
+
+    .role-tab {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 9px 12px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 750;
+      text-align: left;
+    }
+
+    .role-tab[aria-selected="true"] {
+      border-color: #a7cbb0;
+      background: #ffffff;
+      color: var(--green);
+      box-shadow: 0 2px 6px #183b2912;
+    }
+
+    .role-tab-label { display: block; }
+    .role-tab-description {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 500;
+    }
+
+    .critical-count-badge {
+      align-self: center;
+      flex: 0 0 auto;
+      border: 1px solid #d59ba4;
+      border-radius: 999px;
+      padding: 7px 11px;
+      background: #fff3f4;
+      color: #8c2434;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .view-section[hidden] { display: none !important; }
+    .view-title { margin: 0; font-size: 18px; }
+    .view-description { margin: 4px 0 16px; color: var(--muted); }
+
+    .alert-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      border: 1px solid #a6384a;
+      border-radius: 12px;
+      padding: 13px 16px;
+      background: #451a26;
+      color: #ffe4e8;
+    }
+
+    .alert-banner[hidden] { display: none; }
+    .alert-banner:not([hidden]) { animation: critical-alert-flash .7s steps(2, end) infinite; }
+    @keyframes critical-alert-flash {
+      0%, 100% { background: #451a26; }
+      50% { background: #a51f35; }
+    }
+    .alert-icon { font-size: 20px; }
+    .alert-copy strong { display: block; letter-spacing: .05em; }
+    .alert-copy span { color: #ffc2ca; }
+
+    .emergency-panel {
+      margin-bottom: 20px;
+      border-color: #9c3445;
+    }
+
+    .emergency-patient {
+      border-bottom: 1px solid #dce9df;
+      padding: 11px 14px;
+    }
+
+    .emergency-patient:last-child { border-bottom: 0; }
+    .emergency-patient-name { color: #7f1d2d; font-weight: 750; }
+    .emergency-patient-details { margin-top: 3px; color: #8e3b46; }
+
+    .section-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 20px 0 12px;
+    }
+
+    h2 { margin: 0; font-size: 15px; letter-spacing: .04em; }
+    .section-note { color: var(--muted); font-size: 12px; }
+
+    .bed-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .bed-card {
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--green);
+      border-radius: 13px;
+      padding: 16px;
+      background: linear-gradient(160deg, #ffffff, #f1f8f2 70%);
+      transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+    }
+
+    .bed-card.normal { border-top-color: var(--green); }
+    .bed-card.warning { border-top-color: var(--amber); }
+
+    .bed-card.critical {
+      border-color: #9c3445;
+      border-top-color: var(--red);
+      box-shadow: 0 0 22px #ff52681c, inset 0 0 20px #ff52680a;
+      animation: critical-pulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes critical-pulse {
+      0%, 100% { box-shadow: 0 0 8px #ff526812, inset 0 0 12px #ff526805; }
+      50% { box-shadow: 0 0 24px #ff52683b, inset 0 0 18px #ff526812; }
+    }
+
+    .bed-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .bed-id { margin: 0; font-size: 16px; font-weight: 750; letter-spacing: .04em; }
+    .patient-name { overflow: hidden; margin: 3px 0 0; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+
+    .connection-pill.connected { border-color: #267c58; color: var(--green); }
+    .connection-pill.disconnected { border-color: #a7b8ac; color: #53645d; }
+
+    .primary-vitals {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 19px 0 15px;
+    }
+
+    .vital-box {
+      min-width: 0;
+      border: 1px solid #d4e4d8;
+      border-radius: 10px;
+      padding: 11px;
+      background: #f8fcf8;
+    }
+
+    .vital-label { display: block; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    .vital-value { display: block; margin-top: 3px; font-size: clamp(24px, 2.4vw, 33px); font-weight: 750; line-height: 1.15; }
+    .vital-unit { color: var(--muted); font-size: 11px; font-weight: 500; }
+    .hr-value { color: #b4233b; }
+    .spo2-value { color: #087785; }
+
+    .secondary-vitals {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px 12px;
+      border-top: 1px solid #dbe8de;
+      padding-top: 12px;
+    }
+
+    .metric-label { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+    .metric-value { display: block; margin-top: 2px; font-size: 14px; font-weight: 650; }
+
+    .bed-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      margin-top: 14px;
+      border-top: 1px solid #dbe8de;
+      padding-top: 11px;
+    }
+
+    .status-pill.normal { border-color: #76a986; color: var(--green); }
+    .status-pill.warning { border-color: #a9833f; color: var(--amber); }
+    .status-pill.critical { border-color: #c15a69; color: var(--red); }
+    .last-seen { color: var(--muted); font-size: 10px; text-align: right; }
+
+    .lower-grid { display: grid; grid-template-columns: minmax(260px, .7fr) minmax(0, 1.3fr); gap: 14px; }
+    .panel {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #ffffff;
+    }
+
+    .panel-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      padding: 13px 15px;
+    }
+
+    .panel-heading h2 { font-size: 13px; }
+    .panel-body { max-height: 350px; overflow: auto; }
+    .event-list, .packet-list { margin: 0; padding: 0; list-style: none; }
+    .event-row, .packet-row { border-bottom: 1px solid #e0ebe3; padding: 11px 14px; }
+    .event-row:last-child, .packet-row:last-child { border-bottom: 0; }
+    .event-meta, .packet-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10px; }
+    .event-type { color: var(--cyan); font-weight: 750; letter-spacing: .04em; }
+    .event-type.critical { color: var(--red); }
+    .event-type.warning { color: var(--amber); }
+    .event-message { margin-top: 3px; color: #355344; overflow-wrap: anywhere; }
+    .packet-route { color: var(--cyan); font-weight: 650; }
+    .packet-raw {
+      overflow: auto;
+      margin: 7px 0 0;
+      border-radius: 7px;
+      padding: 8px;
+      background: #f0f7f1;
+      color: #355946;
+      font: 11px/1.45 Consolas, "Courier New", monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .empty-state { padding: 25px 14px; color: var(--muted); text-align: center; }
+    .footer { margin-top: 18px; color: #60796a; font-size: 11px; text-align: center; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 16px 0 20px;
+    }
+
+    .kpi-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      background: linear-gradient(160deg, #ffffff, #f1f8f2);
+    }
+
+    .kpi-label {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+
+    .kpi-value { display: block; margin-top: 5px; font-size: 25px; font-weight: 800; }
+    .kpi-card.critical-kpi .kpi-value { color: var(--red); }
+    .kpi-card.warning-kpi .kpi-value { color: var(--amber); }
+
+    .table-panel { margin: 0 0 18px; }
+    .table-scroll { overflow: auto; }
+    .data-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .data-table th, .data-table td {
+      border-bottom: 1px solid #e0ebe3;
+      padding: 10px 12px;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .data-table th {
+      background: #f3faf4;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .data-table tr:last-child td { border-bottom: 0; }
+    .table-status { font-weight: 750; }
+    .table-status.normal { color: var(--green); }
+    .table-status.warning { color: var(--amber); }
+    .table-status.critical { color: var(--red); }
+    .filter-select {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 9px;
+      background: #ffffff;
+      color: var(--text);
+      font: inherit;
+      font-size: 11px;
+    }
+
+    .architecture-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    .architecture-card {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 12px;
+      background: #ffffff;
+    }
+
+    .architecture-label {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .architecture-value {
+      display: block;
+      margin-top: 5px;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .architecture-value code {
+      color: #17684a;
+      font: 12px Consolas, "Courier New", monospace;
+    }
+
+    .packet-console { max-height: 500px; }
+
+    @media (max-width: 1050px) {
+      .bed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-grid, .architecture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 700px) {
+      .shell { padding: 17px; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .top-actions { width: 100%; justify-content: space-between; }
+      .lower-grid { grid-template-columns: 1fr; }
+      .role-tabs { overflow-x: auto; }
+      .role-tab { flex: 0 0 180px; }
+      .critical-count-badge { align-self: flex-start; }
+    }
+
+    @media (max-width: 460px) {
+      .bed-grid { grid-template-columns: 1fr; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      .role-nav, .role-tabs { flex-wrap: wrap; }
+      .role-tab { flex: 1 1 100%; }
+      .critical-count-badge { margin: 3px 4px; }
+      .kpi-grid, .architecture-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">+</div>
+        <div>
+          <h1>ICU Ward Telemetry</h1>
+          <p class="subtitle">Nurse station command center · Synthetic educational data</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="live-pill"><span class="live-dot"></span><span id="connection-label">Connecting</span></span>
+        <button class="sound-button christmas-button" id="sound-toggle" type="button"
+          aria-pressed="false">ACTIVATE ALARM AUDIO</button>
+        <span class="section-note">Updated <time id="updated-at">--:--:--</time></span>
+      </div>
+    </header>
+
+    <section class="alert-banner" id="critical-banner" aria-live="assertive" hidden>
+      <span class="alert-icon" aria-hidden="true">⚠</span>
+      <div class="alert-copy">
+        <strong>CRITICAL ALERT</strong>
+        <span id="critical-summary"></span>
+      </div>
+    </section>
+
+    <nav class="role-nav" aria-label="ICU workspaces">
+      <div class="role-tabs" role="tablist" aria-label="ICU workspaces">
+        <button class="role-tab" id="tab-nurse" type="button" role="tab"
+          aria-selected="true" aria-controls="view-nurse" data-view-target="view-nurse">
+          <span class="role-tab-label">🩺 Nurse Station</span>
+          <span class="role-tab-description">Clinical Triage</span>
+        </button>
+        <button class="role-tab" id="tab-hospital" type="button" role="tab"
+          aria-selected="false" aria-controls="view-hospital" data-view-target="view-hospital"
+          tabindex="-1">
+          <span class="role-tab-label">🏥 Hospital Admin</span>
+          <span class="role-tab-description">Ward Overview &amp; Audit</span>
+        </button>
+        <button class="role-tab" id="tab-cns" type="button" role="tab"
+          aria-selected="false" aria-controls="view-cns" data-view-target="view-cns"
+          tabindex="-1">
+          <span class="role-tab-label">🔌 CNS &amp; Builder Inspector</span>
+          <span class="role-tab-description">TCP Network &amp; Packets</span>
+        </button>
+      </div>
+      <span class="critical-count-badge" id="critical-count" aria-live="polite">
+        0 critical alerts
+      </span>
+    </nav>
+
+    <section class="view-section" id="view-nurse" role="tabpanel"
+      aria-labelledby="tab-nurse">
+      <section class="panel emergency-panel" id="emergency-panel"
+        aria-live="assertive" hidden>
+        <div class="panel-heading">
+          <h2>Emergency patient details</h2>
+          <span class="section-note">HR &gt;120 bpm or SpO2 &lt;90% · Jingle Bells reminder every 60 seconds</span>
+        </div>
+        <div class="panel-body" id="emergency-patients"></div>
+      </section>
+
+      <div class="section-heading">
+        <div>
+          <h2 class="view-title">Nurse Station · Clinical Triage</h2>
+          <p class="view-description">Live patient vitals and bedside connection status.</p>
+        </div>
+        <span class="section-note" id="bed-count">Waiting for telemetry…</span>
+      </div>
+      <p class="section-note">
+        Warning: HR &lt;60 or 101–120 bpm, or SpO2 90–94%. Critical: HR &gt;120 bpm or SpO2 &lt;90%.
+      </p>
+      <section class="bed-grid" id="bed-grid" aria-label="Live ICU bed telemetry"></section>
+    </section>
+
+    <section class="view-section" id="view-hospital" role="tabpanel"
+      aria-labelledby="tab-hospital" hidden>
+      <div class="section-heading">
+        <div>
+          <h2 class="view-title">Hospital Admin · Ward Overview</h2>
+          <p class="view-description">Operational bed census, acuity, and audit events.</p>
+        </div>
+      </div>
+
+      <section class="kpi-grid" aria-label="Live ward summary">
+        <article class="kpi-card">
+          <span class="kpi-label">Total Connected Beds</span>
+          <strong class="kpi-value" id="kpi-connected-beds">0</strong>
+        </article>
+        <article class="kpi-card critical-kpi">
+          <span class="kpi-label">Active Critical Alerts</span>
+          <strong class="kpi-value" id="kpi-critical-alerts">0</strong>
+        </article>
+        <article class="kpi-card warning-kpi">
+          <span class="kpi-label">Active Warnings</span>
+          <strong class="kpi-value" id="kpi-warning-beds">0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Average Network Triage Latency</span>
+          <strong class="kpi-value"><span id="kpi-average-latency">--</span><span class="vital-unit"> ms</span></strong>
+        </article>
+      </section>
+
+      <article class="panel table-panel">
+        <div class="panel-heading">
+          <h2>Ward triage summary</h2>
+          <span class="section-note">Latest reading per connected or recently seen bed</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Bed ID</th>
+                <th scope="col">Patient ID / Name</th>
+                <th scope="col">Current Vitals</th>
+                <th scope="col">Clinical Status</th>
+                <th scope="col">Alert Reason</th>
+                <th scope="col">Last Updated</th>
+              </tr>
+            </thead>
+            <tbody id="ward-table-body">
+              <tr><td colspan="6" class="empty-state">Waiting for telemetry…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading">
+          <h2>Clinical event audit log</h2>
+          <label>
+            <span class="section-note">Show </span>
+            <select class="filter-select" id="event-filter">
+              <option value="all">All Events</option>
+              <option value="critical">Critical Alerts Only</option>
+              <option value="warnings">Warnings &amp; Connections</option>
+            </select>
+          </label>
+        </div>
+        <div class="panel-body" id="events-panel">
+          <div class="empty-state">No events received yet.</div>
+        </div>
+      </article>
+    </section>
+
+    <section class="view-section" id="view-cns" role="tabpanel"
+      aria-labelledby="tab-cns" hidden>
+      <div class="section-heading">
+        <div>
+          <h2 class="view-title">CNS &amp; Builder Inspector</h2>
+          <p class="view-description">Transport-layer metrics and live bedside stream inspection.</p>
+        </div>
+      </div>
+
+      <section class="architecture-grid" aria-label="Transport layer architecture">
+        <article class="architecture-card">
+          <span class="architecture-label">TCP Listener</span>
+          <span class="architecture-value"><code>0.0.0.0:5000</code> · SOCK_STREAM</span>
+        </article>
+        <article class="architecture-card">
+          <span class="architecture-label">HTTP Dashboard Bridge</span>
+          <span class="architecture-value"><code>127.0.0.1:<span id="http-port">8080</span></code></span>
+        </article>
+        <article class="architecture-card">
+          <span class="architecture-label">Framing Protocol</span>
+          <span class="architecture-value"><code>UTF-8 Newline-Delimited JSON</code></span>
+        </article>
+        <article class="architecture-card">
+          <span class="architecture-label">Total Packets Captured</span>
+          <strong class="architecture-value" id="total-packets-captured">0</strong>
+        </article>
+      </section>
+
+      <article class="panel table-panel">
+        <div class="panel-heading">
+          <h2>Per-bed TCP sequence &amp; latency</h2>
+          <span class="section-note">Sequence numbers detect application-level packet gaps</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Bed ID</th>
+                <th scope="col">Source Connection</th>
+                <th scope="col">Latest Sequence</th>
+                <th scope="col">Packet Latency</th>
+              </tr>
+            </thead>
+            <tbody id="sequence-table-body">
+              <tr><td colspan="4" class="empty-state">Waiting for telemetry…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading">
+          <h2>Live TCP packet stream inspector</h2>
+          <span class="packet-route" id="packet-route-label">Source IP:Port → Port 5000</span>
+        </div>
+        <div class="panel-body packet-console" id="packets-panel">
+          <div class="empty-state">Waiting for incoming TCP packets…</div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="footer">
+      Synthetic ICU telemetry · Live workspace data
+    </footer>
+  </main>
+
+  <template id="bed-card-template">
+    <article class="bed-card normal">
+      <div class="bed-head">
+        <div>
+          <h3 class="bed-id" data-field="bed_id"></h3>
+          <p class="patient-name" data-field="patient_name"></p>
+        </div>
+        <span class="connection-pill" data-field="connection_status"></span>
+      </div>
+      <div class="primary-vitals">
+        <div class="vital-box">
+          <span class="vital-label">Heart rate</span>
+          <span class="vital-value hr-value"><span data-field="hr">--</span> <span class="vital-unit">bpm</span></span>
+        </div>
+        <div class="vital-box">
+          <span class="vital-label">SpO2</span>
+          <span class="vital-value spo2-value"><span data-field="spo2">--</span><span class="vital-unit">%</span></span>
+        </div>
+      </div>
+      <div class="secondary-vitals">
+        <div><span class="metric-label">Blood pressure</span><span class="metric-value" data-field="bp">--/-- mmHg</span></div>
+        <div><span class="metric-label">MAP</span><span class="metric-value" data-field="map">-- mmHg</span></div>
+        <div><span class="metric-label">Alert state</span><span class="metric-value" data-field="alert_status">--</span></div>
+      </div>
+      <div class="bed-foot">
+        <span class="status-pill normal" data-field="clinical_status">NORMAL</span>
+        <span class="last-seen" data-field="last_seen">No packets</span>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    "use strict";
+
+    const bedGrid = document.getElementById("bed-grid");
+    const bedTemplate = document.getElementById("bed-card-template");
+    const soundToggle = document.getElementById("sound-toggle");
+    const roleTabs = Array.from(document.querySelectorAll("[data-view-target]"));
+    const eventFilter = document.getElementById("event-filter");
+    const ALERT_CHIME_GAIN = 0.12;
+    const JINGLE_BELLS_TEST = [[659, 0.12], [784, 0.12], [523, 0.2]];
+    const JINGLE_BELLS_WARNING = [[659, 0.12], [784, 0.12], [659, 0.2]];
+    let audioContext = null;
+    let audioUnlocked = false;
+    let criticalActive = false;
+    let alarmMuted = false;
+    let activeWarningAlerts = new Set();
+    let criticalSirenOscillator = null;
+    let criticalSirenGain = null;
+    let criticalSirenTimer = null;
+    let isPlayingMelody = false;
+    let melodyMasterGain = null;
+    let melodyTimer = null;
+    let latestEvents = [];
+    const dashboardPort = window.location.port || "80";
+    document.getElementById("packet-route-label").textContent =
+      "Source IP:Port → Port 5000";
+    document.getElementById("http-port").textContent = dashboardPort;
+
+    function activateView(viewId) {
+      roleTabs.forEach(tab => {
+        const selected = tab.dataset.viewTarget === viewId;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        document.getElementById(tab.dataset.viewTarget).hidden = !selected;
+      });
+    }
+
+    roleTabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => activateView(tab.dataset.viewTarget));
+      tab.addEventListener("keydown", event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const offset = event.key === "ArrowRight" ? 1 : -1;
+        const nextTab = roleTabs[(index + offset + roleTabs.length) % roleTabs.length];
+        activateView(nextTab.dataset.viewTarget);
+        nextTab.focus();
+      });
+    });
+
+    function setField(element, name, value) {
+      const target = element.querySelector('[data-field="' + name + '"]');
+      if (target) target.textContent = value;
+    }
+
+    function displayNumber(value, digits) {
+      if (value === null || value === undefined || value === "") return "--";
+      const number = Number(value);
+      return Number.isFinite(number) ? number.toFixed(digits) : "--";
+    }
+
+    function warningConditions(bed) {
+      if (bed.alert_triggered) return [];
+      const conditions = [];
+      const hasHeartRate = bed.hr !== null && bed.hr !== undefined && bed.hr !== "";
+      const hasSpo2 = bed.spo2 !== null && bed.spo2 !== undefined && bed.spo2 !== "";
+      const hr = Number(bed.hr);
+      const spo2 = Number(bed.spo2);
+      if (hasHeartRate && Number.isFinite(hr)) {
+        if (hr < 60) conditions.push("low-heart-rate");
+        if (hr > 100 && hr <= 120) conditions.push("high-heart-rate");
+      }
+      if (hasSpo2 && Number.isFinite(spo2) && spo2 >= 90 && spo2 <= 94) {
+        conditions.push("low-spo2");
+      }
+      return conditions;
+    }
+
+    function isCriticalBed(bed) {
+      return Boolean(bed.alert_triggered);
+    }
+
+    function isWarningBed(bed) {
+      return !isCriticalBed(bed) &&
+        (bed.clinical_status === "WARNING" || warningConditions(bed).length > 0);
+    }
+
+    function clinicalStatusForBed(bed) {
+      if (isCriticalBed(bed)) return "CRITICAL ALERT";
+      if (isWarningBed(bed)) return "WARNING";
+      return "NORMAL";
+    }
+
+    function findCard(bedId) {
+      return Array.from(bedGrid.children).find(
+        card => card.dataset.bedId === bedId
+      );
+    }
+
+    function updateBedCard(bed) {
+      let card = findCard(bed.bed_id);
+      if (!card) {
+        card = bedTemplate.content.firstElementChild.cloneNode(true);
+        card.dataset.bedId = bed.bed_id;
+        bedGrid.appendChild(card);
+      }
+
+      const critical = isCriticalBed(bed);
+      const warning = isWarningBed(bed);
+      card.classList.toggle("critical", critical);
+      card.classList.toggle("warning", warning);
+      card.classList.toggle("normal", !critical && !warning);
+      setField(card, "bed_id", bed.bed_id || "Unknown bed");
+      setField(card, "patient_name", bed.patient_name || bed.patient_id || "Unknown patient");
+      setField(card, "hr", displayNumber(bed.hr, 0));
+      setField(card, "spo2", displayNumber(bed.spo2, 1));
+      setField(card, "bp",
+        displayNumber(bed.systolic_bp_mmhg, 0) + "/" +
+        displayNumber(bed.diastolic_bp_mmhg, 0) + " mmHg");
+      setField(card, "map", displayNumber(bed.map_mmhg, 1) + " mmHg");
+      setField(card, "alert_status", bed.alert_reason && bed.alert_reason !== "None"
+        ? bed.alert_reason : bed.alert_status || "NORMAL");
+      setField(card, "last_seen", bed.last_seen
+        ? "Seen " + new Date(bed.last_seen).toLocaleTimeString()
+        : "No packets");
+
+      const connection = card.querySelector('[data-field="connection_status"]');
+      const connected = bed.connection_status === "CONNECTED";
+      connection.textContent = connected ? "Connected" : "Offline";
+      connection.classList.toggle("connected", connected);
+      connection.classList.toggle("disconnected", !connected);
+
+      const status = card.querySelector('[data-field="clinical_status"]');
+      status.textContent = clinicalStatusForBed(bed);
+      status.classList.toggle("critical", critical);
+      status.classList.toggle("warning", warning);
+      status.classList.toggle("normal", !critical && !warning);
+    }
+
+    function updateCriticalBanner(beds) {
+      const criticalBeds = beds.filter(isCriticalBed);
+      document.getElementById("critical-count").textContent =
+        criticalBeds.length + (criticalBeds.length === 1
+          ? " critical alert" : " critical alerts");
+      const banner = document.getElementById("critical-banner");
+      banner.hidden = criticalBeds.length === 0;
+      renderEmergencyPatients(criticalBeds);
+      criticalActive = criticalBeds.length > 0;
+      if (criticalBeds.length) {
+        document.getElementById("critical-summary").textContent =
+          criticalBeds.map(bed =>
+            bed.bed_id + " · " + (bed.patient_name || bed.patient_id || "Patient") +
+            " · " + (bed.alert_reason || "Critical vital threshold")
+          ).join("  |  ");
+      } else {
+        alarmMuted = false;
+      }
+      updateAlarmAudio();
+      updateAlarmButton();
+    }
+
+    function renderEmergencyPatients(beds) {
+      const panel = document.getElementById("emergency-panel");
+      const details = document.getElementById("emergency-patients");
+      panel.hidden = beds.length === 0;
+      if (!beds.length) {
+        details.replaceChildren();
+        return;
+      }
+
+      const list = document.createElement("ul");
+      list.className = "event-list";
+      beds.forEach(bed => {
+        const row = document.createElement("li");
+        row.className = "emergency-patient";
+        const name = document.createElement("div");
+        name.className = "emergency-patient-name";
+        name.textContent = (bed.bed_id || "Unknown bed") + " · " +
+          (bed.patient_name || bed.patient_id || "Unknown patient");
+        const vitals = document.createElement("div");
+        vitals.className = "emergency-patient-details";
+        vitals.textContent = "HR " + displayNumber(bed.hr, 0) +
+          " bpm · SpO2 " + displayNumber(bed.spo2, 1) + "% · " +
+          (bed.alert_reason || "Critical threshold crossed");
+        row.append(name, vitals);
+        list.appendChild(row);
+      });
+      details.replaceChildren(list);
+    }
+
+    function updateAdminKpis(beds) {
+      const connectedBeds = beds.filter(
+        bed => bed.connection_status === "CONNECTED"
+      );
+      const criticalCount = beds.filter(isCriticalBed).length;
+      const warningCount = beds.filter(isWarningBed).length;
+      const latencies = connectedBeds
+        .map(bed => bed.latency_ms)
+        .filter(value => value !== null && value !== undefined && value !== "" &&
+          Number.isFinite(Number(value)))
+        .map(Number);
+      const averageLatency = latencies.length
+        ? latencies.reduce((total, latency) => total + latency, 0) / latencies.length
+        : null;
+
+      document.getElementById("kpi-connected-beds").textContent =
+        String(connectedBeds.length);
+      document.getElementById("kpi-critical-alerts").textContent =
+        String(criticalCount);
+      document.getElementById("kpi-warning-beds").textContent =
+        String(warningCount);
+      document.getElementById("kpi-average-latency").textContent =
+        averageLatency === null ? "--" : averageLatency.toFixed(2);
+    }
+
+    function renderWardTable(beds) {
+      const body = document.getElementById("ward-table-body");
+      body.replaceChildren();
+      if (!beds.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 6;
+        cell.className = "empty-state";
+        cell.textContent = "Waiting for telemetry…";
+        row.appendChild(cell);
+        body.appendChild(row);
+        return;
+      }
+
+      beds.forEach(bed => {
+        const statusText = clinicalStatusForBed(bed);
+        const row = document.createElement("tr");
+        const values = [
+          bed.bed_id || "Unknown",
+          [bed.patient_id, bed.patient_name].filter(Boolean).join(" / ") || "Unknown",
+          "HR " + displayNumber(bed.hr, 0) + " bpm · SpO2 " +
+            displayNumber(bed.spo2, 1) + "% · BP " +
+            displayNumber(bed.systolic_bp_mmhg, 0) + "/" +
+            displayNumber(bed.diastolic_bp_mmhg, 0) + " · MAP " +
+            displayNumber(bed.map_mmhg, 1),
+          statusText,
+          bed.alert_reason && bed.alert_reason !== "None"
+            ? bed.alert_reason : (isWarningBed(bed) ? "Warning threshold reached" : "—"),
+          bed.last_seen ? new Date(bed.last_seen).toLocaleTimeString() : "—"
+        ];
+        values.forEach((value, index) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          if (index === 3) {
+            cell.className = "table-status " +
+              (statusText === "CRITICAL ALERT" ? "critical" : statusText.toLowerCase());
+          }
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      });
+    }
+
+    function renderSequenceTable(beds) {
+      const body = document.getElementById("sequence-table-body");
+      body.replaceChildren();
+      if (!beds.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 4;
+        cell.className = "empty-state";
+        cell.textContent = "Waiting for telemetry…";
+        row.appendChild(cell);
+        body.appendChild(row);
+        return;
+      }
+
+      beds.forEach(bed => {
+        const row = document.createElement("tr");
+        [
+          bed.bed_id || "Unknown",
+          bed.connection_status || "UNKNOWN",
+          bed.seq_num === undefined || bed.seq_num === null ? "--" : String(bed.seq_num),
+          bed.latency_ms === undefined || bed.latency_ms === null
+            ? "--" : displayNumber(bed.latency_ms, 2) + " ms"
+        ].forEach(value => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      });
+    }
+
+    function renderEvents(events) {
+      const panel = document.getElementById("events-panel");
+      const selectedFilter = eventFilter.value;
+      const warningAndConnectionTypes = new Set([
+        "WARNING", "CLIENT_CONNECTED", "CLIENT_DISCONNECTED",
+        "SEQUENCE_WARNING", "NETWORK_ERROR", "INVALID_PACKET", "PROTOCOL_ERROR"
+      ]);
+      const filteredEvents = events.filter(event => {
+        if (selectedFilter === "critical") {
+          return event.alert_triggered || event.event_type === "CRITICAL_ALERT";
+        }
+        if (selectedFilter === "warnings") {
+          return warningAndConnectionTypes.has(event.event_type);
+        }
+        return true;
+      });
+      if (!filteredEvents.length) {
+        const emptyMessage = selectedFilter === "critical"
+          ? "No critical alerts in recent events."
+          : selectedFilter === "warnings"
+            ? "No warning or connection events in the recent log."
+            : "No events received yet.";
+        const emptyState = document.createElement("div");
+        emptyState.className = "empty-state";
+        emptyState.textContent = emptyMessage;
+        panel.replaceChildren(emptyState);
+        return;
+      }
+      const list = document.createElement("ul");
+      list.className = "event-list";
+      filteredEvents.slice(0, 30).forEach(event => {
+        const row = document.createElement("li");
+        row.className = "event-row";
+        const meta = document.createElement("div");
+        meta.className = "event-meta";
+        const type = document.createElement("span");
+        type.className = "event-type" +
+          (event.alert_triggered || event.event_type === "CRITICAL_ALERT"
+            ? " critical"
+            : event.event_type === "WARNING" ? " warning" : "");
+        type.textContent = event.event_type || "EVENT";
+        const timestamp = document.createElement("time");
+        timestamp.textContent = event.timestamp
+          ? new Date(event.timestamp).toLocaleTimeString() : "";
+        meta.append(type, timestamp);
+        const message = document.createElement("div");
+        message.className = "event-message";
+        message.textContent = [
+          event.bed_id,
+          event.patient_name,
+          event.seq_num ? "seq " + event.seq_num : "",
+          event.details
+        ].filter(Boolean).join(" · ") || "Ward event";
+        row.append(meta, message);
+        list.appendChild(row);
+      });
+      panel.replaceChildren(list);
+    }
+
+    function renderPackets(packets) {
+      const panel = document.getElementById("packets-panel");
+      if (!packets.length) {
+        panel.innerHTML = '<div class="empty-state">Waiting for incoming TCP packets…</div>';
+        return;
+      }
+      const list = document.createElement("ul");
+      list.className = "packet-list";
+      packets.slice(0, 18).forEach(packet => {
+        const row = document.createElement("li");
+        row.className = "packet-row";
+        const meta = document.createElement("div");
+        meta.className = "packet-meta";
+        const timestamp = document.createElement("time");
+        timestamp.textContent = packet.timestamp
+          ? new Date(packet.timestamp).toLocaleTimeString() : "";
+        const route = document.createElement("span");
+        route.className = "packet-route";
+        route.textContent = packet.source_address + ":" + packet.source_port +
+          " → Port " + (packet.tcp_port || 5000);
+        meta.append(timestamp, route);
+        const raw = document.createElement("pre");
+        raw.className = "packet-raw";
+        raw.textContent = packet.raw || "";
+        row.append(meta, raw);
+        list.appendChild(row);
+      });
+      panel.replaceChildren(list);
+    }
+
+    function playJingleBells(notes) {
+      if (!audioContext || !audioUnlocked || audioContext.state !== "running" ||
+          alarmMuted) return;
+      if (isPlayingMelody) return;
+
+      isPlayingMelody = true;
+      const startTime = audioContext.currentTime;
+      const masterGain = audioContext.createGain();
+      masterGain.gain.setValueAtTime(1, startTime);
+      masterGain.connect(audioContext.destination);
+      melodyMasterGain = masterGain;
+      let noteStart = startTime;
+      notes.forEach(note => {
+        const frequency = note[0];
+        const duration = note[1];
+        const triangle = audioContext.createOscillator();
+        const sine = audioContext.createOscillator();
+        const triangleGain = audioContext.createGain();
+        const sineGain = audioContext.createGain();
+        triangle.type = "triangle";
+        sine.type = "sine";
+        triangle.frequency.setValueAtTime(frequency, noteStart);
+        sine.frequency.setValueAtTime(frequency * 2, noteStart);
+        triangleGain.gain.setValueAtTime(0.0001, noteStart);
+        triangleGain.gain.exponentialRampToValueAtTime(
+          ALERT_CHIME_GAIN, noteStart + 0.015
+        );
+        triangleGain.gain.exponentialRampToValueAtTime(
+          0.0001, noteStart + duration
+        );
+        sineGain.gain.setValueAtTime(0.0001, noteStart);
+        sineGain.gain.exponentialRampToValueAtTime(
+          ALERT_CHIME_GAIN * 0.2, noteStart + 0.015
+        );
+        sineGain.gain.exponentialRampToValueAtTime(
+          0.0001, noteStart + duration
+        );
+        triangle.connect(triangleGain);
+        sine.connect(sineGain);
+        triangleGain.connect(masterGain);
+        sineGain.connect(masterGain);
+        triangle.start(noteStart);
+        sine.start(noteStart);
+        triangle.stop(noteStart + duration);
+        sine.stop(noteStart + duration);
+        noteStart += duration + 0.035;
+      });
+
+      const melodyDurationMs = (noteStart - startTime) * 1000;
+      melodyTimer = window.setTimeout(() => {
+        masterGain.disconnect();
+        if (melodyMasterGain === masterGain) melodyMasterGain = null;
+        melodyTimer = null;
+        isPlayingMelody = false;
+      }, melodyDurationMs);
+    }
+
+    function stopJingleBells() {
+      if (melodyTimer !== null) {
+        window.clearTimeout(melodyTimer);
+        melodyTimer = null;
+      }
+      isPlayingMelody = false;
+      if (melodyMasterGain && audioContext) {
+        const masterGain = melodyMasterGain;
+        const now = audioContext.currentTime;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setValueAtTime(masterGain.gain.value, now);
+        masterGain.gain.linearRampToValueAtTime(0, now + 0.02);
+        melodyMasterGain = null;
+        window.setTimeout(() => masterGain.disconnect(), 30);
+      }
+    }
+
+    function playWarningChime() {
+      if (!audioUnlocked || alarmMuted) return;
+      playJingleBells(JINGLE_BELLS_WARNING);
+    }
+
+    function updateWarningBeeps(beds) {
+      const nextWarningAlerts = new Set();
+      beds.forEach(bed => {
+        warningConditions(bed).forEach(condition => {
+          nextWarningAlerts.add(String(bed.bed_id) + ":" + condition);
+        });
+      });
+      const newlyWarned = Array.from(nextWarningAlerts).some(
+        alert => !activeWarningAlerts.has(alert)
+      );
+      activeWarningAlerts = nextWarningAlerts;
+      if (newlyWarned) playWarningChime();
+    }
+
+    function startCriticalSiren() {
+      if (criticalSirenOscillator || !audioContext ||
+          audioContext.state !== "running") return;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = "square";
+      oscillator.frequency.setValueAtTime(1200, audioContext.currentTime);
+      gain.gain.setValueAtTime(0.14, audioContext.currentTime);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+      criticalSirenOscillator = oscillator;
+      criticalSirenGain = gain;
+      let highTone = true;
+      criticalSirenTimer = window.setInterval(() => {
+        highTone = !highTone;
+        oscillator.frequency.setValueAtTime(
+          highTone ? 1200 : 800, audioContext.currentTime
+        );
+      }, 200);
+    }
+
+    function stopCriticalSiren() {
+      if (criticalSirenTimer !== null) {
+        window.clearInterval(criticalSirenTimer);
+        criticalSirenTimer = null;
+      }
+      if (!criticalSirenOscillator || !audioContext) return;
+      const oscillator = criticalSirenOscillator;
+      const gain = criticalSirenGain;
+      criticalSirenOscillator = null;
+      criticalSirenGain = null;
+      gain.gain.setTargetAtTime(0, audioContext.currentTime, 0.02);
+      oscillator.stop(audioContext.currentTime + 0.08);
+      window.setTimeout(() => {
+        oscillator.disconnect();
+        gain.disconnect();
+      }, 100);
+    }
+
+    function updateAlarmAudio() {
+      if (!audioUnlocked || !criticalActive || alarmMuted) {
+        stopCriticalSiren();
+      } else {
+        startCriticalSiren();
+      }
+    }
+
+    function updateAlarmButton() {
+      if (!audioUnlocked) {
+        soundToggle.textContent = "ACTIVATE ALARM AUDIO";
+        soundToggle.disabled = false;
+        soundToggle.setAttribute("aria-pressed", "false");
+      } else if (criticalActive && alarmMuted) {
+        soundToggle.textContent = "RESUME ALARM";
+        soundToggle.disabled = false;
+        soundToggle.setAttribute("aria-pressed", "false");
+      } else if (criticalActive) {
+        soundToggle.textContent = "MUTE ALARM";
+        soundToggle.disabled = false;
+        soundToggle.setAttribute("aria-pressed", "true");
+      } else {
+        soundToggle.textContent = "ALARM AUDIO ARMED";
+        soundToggle.disabled = true;
+        soundToggle.setAttribute("aria-pressed", "true");
+      }
+    }
+
+    async function refreshDashboard() {
+      try {
+        const response = await fetch("/api/vitals", { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        const beds = Array.isArray(data.beds) ? data.beds : [];
+        const packets = Array.isArray(data.packets) ? data.packets : [];
+        latestEvents = Array.isArray(data.events) ? data.events : [];
+        beds.forEach(updateBedCard);
+        updateWarningBeeps(beds);
+        updateCriticalBanner(beds);
+        updateAdminKpis(beds);
+        renderWardTable(beds);
+        renderSequenceTable(beds);
+        renderEvents(latestEvents);
+        renderPackets(packets);
+        document.getElementById("total-packets-captured").textContent =
+          String(Number.isFinite(Number(data.total_packets_captured))
+            ? Number(data.total_packets_captured) : packets.length);
+        document.getElementById("bed-count").textContent =
+          beds.length + (beds.length === 1 ? " bed reporting" : " beds reported");
+        document.getElementById("connection-label").textContent = "Live";
+        document.getElementById("updated-at").textContent =
+          new Date().toLocaleTimeString();
+      } catch (error) {
+        document.getElementById("connection-label").textContent = "Offline";
+        document.getElementById("bed-count").textContent =
+          "Dashboard API unavailable: " + error.message;
+      }
+    }
+
+    soundToggle.addEventListener("click", async () => {
+      if (!audioUnlocked) {
+        const AudioContextConstructor =
+          window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextConstructor) {
+          soundToggle.textContent = "AUDIO UNSUPPORTED";
+          soundToggle.disabled = true;
+          return;
+        }
+        audioContext = new AudioContextConstructor();
+        await audioContext.resume();
+        audioUnlocked = true;
+        alarmMuted = false;
+        if (!criticalActive) playJingleBells(JINGLE_BELLS_TEST);
+        if (activeWarningAlerts.size) {
+          window.setTimeout(playWarningChime, 700);
+        }
+      } else if (criticalActive) {
+        alarmMuted = !alarmMuted;
+        if (alarmMuted) {
+          stopJingleBells();
+        }
+      }
+      updateAlarmAudio();
+      updateAlarmButton();
+    });
+
+    eventFilter.addEventListener("change", () => renderEvents(latestEvents));
+    refreshDashboard();
+    window.setInterval(refreshDashboard, 1000);
+  </script>
+</body>
+</html>

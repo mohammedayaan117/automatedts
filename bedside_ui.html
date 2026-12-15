@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>BED-01 | Mock Bedside Telemetry</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #07111a;
+      --panel: #101f2a;
+      --panel-raised: #142833;
+      --line: #284653;
+      --text: #e7f4f4;
+      --muted: #91aeb5;
+      --cyan: #45e2dc;
+      --green: #64e6a2;
+      --red: #ff6576;
+      --amber: #ffd166;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 50% -20%, #14424b 0, transparent 48%),
+        var(--background);
+      color: var(--text);
+      font: 15px/1.5 "Segoe UI", Arial, sans-serif;
+    }
+
+    button, input { font: inherit; }
+    .shell { width: min(940px, 100%); margin: 0 auto; padding: 28px 20px 48px; }
+    .topbar, .bed-label, .reading-heading, .status-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+    .brand-mark {
+      display: grid;
+      width: 46px;
+      height: 46px;
+      place-items: center;
+      border: 1px solid #34757c;
+      border-radius: 14px;
+      background: #12363e;
+      color: var(--cyan);
+      font-size: 24px;
+    }
+    h1 { margin: 0; font-size: 19px; letter-spacing: .04em; }
+    .subtitle { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #51616a;
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #202b31;
+      color: #c4d2d5;
+      font-size: 12px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+    .status-badge::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      content: "";
+    }
+    .status-badge.sent { border-color: #286d50; background: #102b25; color: var(--green); }
+    .status-badge.sent::before { background: var(--green); box-shadow: 0 0 10px #64e6a2; }
+    .status-badge.error { border-color: #87404a; background: #351d25; color: #ff9aa5; }
+    .status-badge.error::before { background: var(--red); }
+
+    .monitor {
+      position: relative;
+      margin-top: 26px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: linear-gradient(150deg, #10232c, #0b1821 74%);
+      box-shadow: 0 24px 70px #0007;
+    }
+    .monitor.critical {
+      border-color: var(--red);
+      box-shadow: 0 0 28px #ff65764a, 0 24px 70px #0007;
+      animation: critical-pulse .8s steps(2, end) infinite;
+    }
+    .critical-banner {
+      border-bottom: 1px solid #ff6576;
+      padding: 9px 20px;
+      background: #7d1e2b;
+      color: #fff1f2;
+      font-size: 12px;
+      font-weight: 850;
+      letter-spacing: .12em;
+      text-align: center;
+    }
+    .critical-banner[hidden] { display: none; }
+    @keyframes critical-pulse {
+      0%, 100% { background-color: #101f2a; }
+      50% { background-color: #451b25; }
+    }
+    .bed-label {
+      border-bottom: 1px solid var(--line);
+      padding: 16px 21px;
+      background: #10232c;
+    }
+    .bed-id { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: .16em; }
+    .monitor-caption { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+    .readings {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 20px;
+    }
+    .reading {
+      min-height: 164px;
+      border: 1px solid #223c46;
+      border-radius: 14px;
+      padding: 17px;
+      background: #07151c;
+    }
+    .reading-label { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .13em; }
+    .reading-value {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: clamp(48px, 8vw, 72px);
+      font-variant-numeric: tabular-nums;
+      font-weight: 300;
+      line-height: 1;
+    }
+    .reading-value.hr { color: #ff687b; }
+    .reading-value.spo2 { color: var(--cyan); }
+    .unit { color: var(--muted); font-size: 14px; font-weight: 600; }
+    .wave {
+      height: 25px;
+      margin-top: 12px;
+      background: linear-gradient(90deg, transparent, #ff687b 7%, #ff687b 8%, transparent 8%),
+        linear-gradient(180deg, transparent 44%, #ff687b 46%, #ff687b 50%, transparent 52%);
+      opacity: .8;
+    }
+    .wave.spo2-wave {
+      background: linear-gradient(90deg, transparent 0 10%, #45e2dc 10% 11%, transparent 11% 22%, #45e2dc 22% 23%, transparent 23% 34%, #45e2dc 34% 35%, transparent 35% 46%, #45e2dc 46% 47%, transparent 47% 58%, #45e2dc 58% 59%, transparent 59% 70%, #45e2dc 70% 71%, transparent 71% 82%, #45e2dc 82% 83%, transparent 83%);
+    }
+    .controls { padding: 0 20px 22px; }
+    .controls h2 { margin: 0 0 14px; font-size: 14px; letter-spacing: .05em; }
+    .slider-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .slider-card {
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 16px;
+      background: var(--panel);
+    }
+    .reading-heading { margin-bottom: 10px; }
+    .reading-heading label { color: #c4d6d9; font-size: 13px; font-weight: 700; }
+    .slider-number { color: var(--cyan); font-variant-numeric: tabular-nums; font-weight: 800; }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+    .range-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; }
+
+    .presets { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+    .preset {
+      min-height: 40px;
+      border: 1px solid #37606b;
+      border-radius: 9px;
+      padding: 8px 12px;
+      background: var(--panel-raised);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      transition: border-color .15s, background .15s, transform .15s;
+    }
+    .preset:hover { transform: translateY(-1px); border-color: var(--cyan); background: #183541; }
+    .preset.normal { border-color: #327353; color: var(--green); }
+    .preset.critical { border-color: #82434b; color: #ff9aa5; }
+    .status-line {
+      min-height: 50px;
+      border-top: 1px solid var(--line);
+      padding: 12px 21px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .alarm-button {
+      min-height: 38px;
+      border: 1px solid #63767b;
+      border-radius: 9px;
+      padding: 8px 11px;
+      background: #202b31;
+      color: #e7f4f4;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .04em;
+    }
+    .alarm-button:hover { border-color: var(--cyan); }
+    .alarm-button[aria-pressed="true"] { border-color: #327353; color: var(--green); }
+    #last-sent { font-variant-numeric: tabular-nums; }
+    .footnote { margin: 14px 0 0; color: #718b93; font-size: 11px; }
+
+    @media (max-width: 640px) {
+      .shell { padding: 18px 12px 32px; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .status-badge { align-self: flex-start; }
+      .top-actions { align-items: flex-start; flex-direction: column; }
+      .readings, .slider-panel { grid-template-columns: 1fr; }
+      .reading { min-height: 145px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">⌁</div>
+        <div>
+          <h1>MOCK BEDSIDE TELEMETRY</h1>
+          <p class="subtitle">Interactive bedside monitor simulator</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="alarm-button" id="alarm-toggle" type="button" aria-pressed="false">
+          ACTIVATE BEDSIDE ALARM AUDIO
+        </button>
+        <div class="status-badge" id="send-status" role="status" aria-live="polite">
+          Connecting to Nurse Station...
+        </div>
+      </div>
+    </header>
+
+    <section class="monitor" id="monitor-card" aria-label="BED-01 telemetry monitor">
+      <div class="critical-banner" id="critical-banner" role="alert" hidden>
+        CRITICAL VITALS — CHECK PATIENT
+      </div>
+      <div class="bed-label">
+        <span class="bed-id">BED-01</span>
+        <span class="monitor-caption">LIVE PATIENT MONITOR</span>
+      </div>
+      <div class="readings">
+        <article class="reading">
+          <div class="reading-label">HEART RATE</div>
+          <div class="reading-value hr"><span id="hr-reading">78</span><span class="unit">bpm</span></div>
+          <div class="wave" aria-hidden="true"></div>
+        </article>
+        <article class="reading">
+          <div class="reading-label">OXYGEN SATURATION</div>
+          <div class="reading-value spo2"><span id="spo2-reading">98</span><span class="unit">%</span></div>
+          <div class="wave spo2-wave" aria-hidden="true"></div>
+        </article>
+      </div>
+
+      <div class="controls">
+        <h2>ADJUST LIVE VITALS</h2>
+        <div class="slider-panel">
+          <div class="slider-card">
+            <div class="reading-heading">
+              <label for="hr-slider">Heart Rate</label>
+              <output class="slider-number" id="hr-value" for="hr-slider">78 bpm</output>
+            </div>
+            <input id="hr-slider" type="range" min="40" max="180" value="78">
+            <div class="range-labels"><span>40 bpm</span><span>180 bpm</span></div>
+          </div>
+          <div class="slider-card">
+            <div class="reading-heading">
+              <label for="spo2-slider">SpO2</label>
+              <output class="slider-number" id="spo2-value" for="spo2-slider">98%</output>
+            </div>
+            <input id="spo2-slider" type="range" min="70" max="100" value="98">
+            <div class="range-labels"><span>70%</span><span>100%</span></div>
+          </div>
+        </div>
+        <div class="presets" aria-label="Quick vital presets">
+          <button class="preset normal" type="button" data-hr="78" data-spo2="98">
+            Normal Vitals (HR 78, SpO2 98%)
+          </button>
+          <button class="preset critical" type="button" data-hr="78" data-spo2="85">
+            Trigger Hypoxia (SpO2 85%)
+          </button>
+          <button class="preset critical" type="button" data-hr="138" data-spo2="98">
+            Trigger Tachycardia (HR 138)
+          </button>
+        </div>
+      </div>
+      <div class="status-line">
+        <span id="send-detail">Telemetry updates every 1 second</span>
+        <span id="last-sent"></span>
+      </div>
+    </section>
+    <p class="footnote">Simulation only — not a medical device or for clinical use.</p>
+  </main>
+
+  <script>
+    "use strict";
+
+    const hrSlider = document.getElementById("hr-slider");
+    const spo2Slider = document.getElementById("spo2-slider");
+    const sendStatus = document.getElementById("send-status");
+    const sendDetail = document.getElementById("send-detail");
+    const lastSent = document.getElementById("last-sent");
+    const monitorCard = document.getElementById("monitor-card");
+    const criticalBanner = document.getElementById("critical-banner");
+    const alarmToggle = document.getElementById("alarm-toggle");
+    let audioContext = null;
+    let alarmOscillator = null;
+    let alarmGain = null;
+    let alarmToneTimer = null;
+    let serverCritical = false;
+    let alarmAudioEnabled = false;
+    let alarmMuted = false;
+
+    function renderVitals() {
+      document.getElementById("hr-reading").textContent = hrSlider.value;
+      document.getElementById("hr-value").textContent = hrSlider.value + " bpm";
+      document.getElementById("spo2-reading").textContent = spo2Slider.value;
+      document.getElementById("spo2-value").textContent = spo2Slider.value + "%";
+      updateCriticalAlert();
+    }
+
+    function updateCriticalAlert() {
+      const critical = Number(spo2Slider.value) < 90 ||
+        Number(hrSlider.value) > 120 || serverCritical;
+      monitorCard.classList.toggle("critical", critical);
+      criticalBanner.hidden = !critical;
+      if (critical && alarmAudioEnabled && !alarmMuted) {
+        startAlarmSound();
+      } else {
+        stopAlarmSound();
+      }
+    }
+
+    function startAlarmSound() {
+      if (!audioContext || alarmOscillator || audioContext.state !== "running") return;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = "square";
+      oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+      gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+      alarmOscillator = oscillator;
+      alarmGain = gain;
+      let highTone = false;
+      alarmToneTimer = window.setInterval(() => {
+        highTone = !highTone;
+        oscillator.frequency.setValueAtTime(
+          highTone ? 1175 : 880, audioContext.currentTime
+        );
+      }, 240);
+    }
+
+    function stopAlarmSound() {
+      if (alarmToneTimer !== null) {
+        window.clearInterval(alarmToneTimer);
+        alarmToneTimer = null;
+      }
+      if (!alarmOscillator || !audioContext) return;
+      const oscillator = alarmOscillator;
+      const gain = alarmGain;
+      alarmOscillator = null;
+      alarmGain = null;
+      gain.gain.setTargetAtTime(0, audioContext.currentTime, 0.02);
+      oscillator.stop(audioContext.currentTime + 0.08);
+      window.setTimeout(() => {
+        oscillator.disconnect();
+        gain.disconnect();
+      }, 100);
+    }
+
+    function updateAlarmButton() {
+      if (!alarmAudioEnabled) {
+        alarmToggle.textContent = "ACTIVATE BEDSIDE ALARM AUDIO";
+        alarmToggle.setAttribute("aria-pressed", "false");
+      } else if (alarmMuted) {
+        alarmToggle.textContent = "RESUME BEDSIDE ALARM";
+        alarmToggle.setAttribute("aria-pressed", "false");
+      } else {
+        alarmToggle.textContent = "BEDSIDE ALARM AUDIO ACTIVE";
+        alarmToggle.setAttribute("aria-pressed", "true");
+      }
+    }
+
+    async function updateBackendVitals() {
+      renderVitals();
+      try {
+        const response = await fetch("/api/vitals", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            hr: Number(hrSlider.value),
+            spo2: Number(spo2Slider.value)
+          })
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+      } catch (error) {
+        sendStatus.textContent = "Control panel connection issue";
+        sendStatus.className = "status-badge error";
+        sendDetail.textContent = error.message;
+      }
+    }
+
+    async function refreshSendStatus() {
+      try {
+        const response = await fetch("/api/state", { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const state = await response.json();
+        sendStatus.textContent = state.status;
+        sendStatus.className = "status-badge" +
+          (state.status === "Sent to Nurse Station" ? " sent" :
+            state.status === "Connection issue" ? " error" : "");
+        sendDetail.textContent = state.error || "Telemetry updates every 1 second";
+        lastSent.textContent = state.last_sent ? "Last sent " + state.last_sent : "";
+        serverCritical = Boolean(state.alert_triggered);
+        updateCriticalAlert();
+      } catch (error) {
+        sendStatus.textContent = "Control panel connection issue";
+        sendStatus.className = "status-badge error";
+        sendDetail.textContent = error.message;
+      }
+    }
+
+    function setPreset(hr, spo2) {
+      hrSlider.value = hr;
+      spo2Slider.value = spo2;
+      updateBackendVitals();
+    }
+
+    hrSlider.addEventListener("input", updateBackendVitals);
+    spo2Slider.addEventListener("input", updateBackendVitals);
+    document.querySelectorAll("[data-hr][data-spo2]").forEach(button => {
+      button.addEventListener("click", () => {
+        setPreset(button.dataset.hr, button.dataset.spo2);
+      });
+    });
+
+    alarmToggle.addEventListener("click", async () => {
+      if (!alarmAudioEnabled) {
+        const AudioContextConstructor =
+          window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextConstructor) {
+          alarmToggle.textContent = "AUDIO UNSUPPORTED";
+          alarmToggle.disabled = true;
+          return;
+        }
+        audioContext = new AudioContextConstructor();
+        await audioContext.resume();
+        alarmAudioEnabled = true;
+        alarmMuted = false;
+      } else {
+        alarmMuted = !alarmMuted;
+      }
+      updateAlarmButton();
+      updateCriticalAlert();
+    });
+
+    updateAlarmButton();
+    renderVitals();
+    refreshSendStatus();
+    window.setInterval(refreshSendStatus, 500);
+  </script>
+</body>
+</html>
